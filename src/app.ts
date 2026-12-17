@@ -33,3 +33,9 @@ app.use(errorHandler);
 app.listen(config.PORT, () => {
   console.log(`Server running on port ${config.PORT}`);
 });
+
+// MONGO_URI=mongodb+srv://uttamdodiya18_db_user:KPxMajkbvUIlTz3q@cluster0.fwaoxon.mongodb.net/
+// PORT=3000
+// FRONT_END_URL=["http://localhost:5173", "http://192.168.2.83:5173"]
+// JWT_SECRET=14156285edf85eacc7a51706f19198c747af3075c4a349b32a78011868eea079
+// JWT_EXPIRES_IN=7d
