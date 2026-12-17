@@ -3,9 +3,9 @@ import AppError from "../utils/AppError.js";
 
 const errorHandler = (
   err: any,
-  _req: Request,
+  req: Request,
   res: Response,
-  _next: NextFunction,
+  next: NextFunction,
 ): any => {
   // Mongoose ValidationError — missing required field, wrong type etc
   if (err.name === "ValidationError") {

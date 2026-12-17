@@ -9,24 +9,28 @@ export interface AuthRequest extends Request {
 
 export const protect = async (
   req: AuthRequest,
-  _res: Response,
+  res: Response,
   next: NextFunction,
 ) => {
-  const header = req.headers.authorization;
+  try {
+    const header = req.headers.authorization;
 
-  // header looks like: "Bearer eyJhbGci..."
-  if (!header?.startsWith("Bearer ")) {
-    throw new AppError("Not logged in", 401);
+    // header looks like: "Bearer eyJhbGci..."
+    if (!header?.startsWith("Bearer ")) {
+      return next(new AppError("Not logged in", 401));
+    }
+
+    const token = header.split(" ")[1];
+    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as {
+      id: string;
+    };
+
+    const user = await User.findById(decoded.id);
+    if (!user) return next(new AppError("User no longer exists", 401));
+
+    req.user = user; // every route after this knows who is calling
+    next();
+  } catch (err) {
+    next(err); // expired or fake tokens throw, handled below
   }
-
-  const token = header.split(" ")[1];
-  const decoded = jwt.verify(token, process.env.JWT_SECRET!) as {
-    id: string;
-  };
-
-  const user = await User.findById(decoded.id);
-  if (!user) throw new AppError("User no longer exists", 401);
-
-  req.user = user; // every route after this knows who is calling
-  next();
 };

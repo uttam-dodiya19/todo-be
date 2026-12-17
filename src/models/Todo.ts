@@ -1,10 +1,10 @@
-import { Schema, model, Document, Types } from "mongoose";
+import { Schema, model, Document } from "mongoose";
 
 export interface ITodo extends Document {
   title: string;
   completed: boolean;
   priority: "low" | "medium" | "high";
-  user: Types.ObjectId;
+  user: Schema.Types.ObjectId;
 }
 
 const todoSchema = new Schema<ITodo>(
