@@ -3,6 +3,7 @@ import express, { Request, Response, NextFunction } from "express";
 import mongoose from "mongoose";
 import cors from "cors";
 import todoRoutes from "./routes/todos.js";
+import authRoutes from "./routes/auth.js";
 import errorHandler from "./middleware/errorHandler.js";
 import { config } from "./utils/config.js";
 
@@ -28,10 +29,9 @@ mongoose
   .catch((err) => console.error("MongoDB connection error:", err));
 
 app.use("/todos", todoRoutes);
+app.use("/auth", authRoutes);
 app.use(errorHandler);
 
 app.listen(config.PORT, () => {
   console.log(`Server running on port ${config.PORT}`);
 });
-
-
