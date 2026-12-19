@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import Todo from "../models/Todo.js";
 import AppError from "../utils/AppError.js";
+import User from "../models/User.js";
 
 // GET /todos
 export const getTodos = async (
@@ -95,6 +96,23 @@ export const createTodo = async (
     res
       .status(201)
       .json({ message: "Todo is created successfully", data: newTodo });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const userCreate = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { name, email, password } = req.body;
+    const newUser = await User.create({ name, email, password });
+
+    res
+      .status(201)
+      .json({ message: "User is created successfully", data: newUser });
   } catch (error) {
     next(error);
   }

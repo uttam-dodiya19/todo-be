@@ -5,6 +5,7 @@ import {
   createTodo,
   updateTodo,
   deleteTodo,
+  userCreate,
 } from "../controllers/todoController.js";
 
 const router = Router();
@@ -17,5 +18,7 @@ router.route("/:id")
   .get(getTodoById)
   .put(updateTodo)
   .delete(deleteTodo);
+
+router.route("/user/create").post(userCreate);  
 
 export default router;
