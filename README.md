@@ -1,168 +1,197 @@
 # MERN Todo API
 
-This repository contains the **backend** for a todo application. It is a REST API built with Node.js, Express, TypeScript, and MongoDB (through Mongoose). The API currently provides create, read, update, and delete operations for todos.
+The backend for the TaskFlow todo app: a REST API built with Express 5, TypeScript and MongoDB (Mongoose). Users register and log in, receive a JSON Web Token (JWT), and can only see and change their own todos.
 
-This guide is intended to help a developer new to the project get it running, understand how a request is handled, and see what has and has not been implemented yet.
+The web client is in [`../todo-fe`](../todo-fe/README.md).
 
-## Technology
+## Requirements
 
-- Node.js with ES modules
-- Express 5 for HTTP routing and middleware
-- TypeScript for application code
-- MongoDB with Mongoose models
-- dotenv for loading environment variables from `.env`
-- cors for browser-client access
+- Node.js 20.19+, 22.13+ or 24+
+- MongoDB, local or hosted
+
+## Setup
+
+```sh
+npm install
+cp .env.example .env
+```
+
+Fill in `.env`. All five values are required:
+
+```dotenv
+MONGO_URI=mongodb://127.0.0.1:27017/mern-todo
+PORT=3000
+FRONT_END_URL=http://localhost:5173
+JWT_SECRET=replace-with-a-long-random-string
+JWT_EXPIRES_IN=1d
+```
+
+| Variable | Meaning |
+| --- | --- |
+| `MONGO_URI` | MongoDB connection string |
+| `PORT` | Port the API listens on |
+| `FRONT_END_URL` | Web app addresses that may call the API (CORS). Separate several with commas. No trailing slash, quotes or brackets |
+| `JWT_SECRET` | Secret used to sign tokens. Keep it private |
+| `JWT_EXPIRES_IN` | How long a login lasts. **Include a unit**, such as `1h` or `7d`. Without one the number counts as milliseconds, so `3600` expires after about 3 seconds |
+
+To generate a secret:
+
+```sh
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+## Run
+
+| Command | What it does |
+| --- | --- |
+| `npm run server` | Development: runs `src/app.ts` and restarts on code changes |
+| `npm run build` | Compiles `src/` into `dist/` |
+| `npm start` | Runs the compiled `dist/app.js` (build first) |
+
+A good start prints both `Server running on port 3000` and `MongoDB connected successfully`. If the second line is missing, check `MONGO_URI`: the server stays up without a database, but requests that need it fail.
+
+Restart the server after editing `.env`.
+
+## API
+
+The base URL is `http://localhost:3000`. Requests and responses are JSON, so send `Content-Type: application/json` with a body.
+
+### Authentication
+
+| Method | Path | Body | Success |
+| --- | --- | --- | --- |
+| `POST` | `/auth/register` | `{ "name", "email", "password" }` | `201` |
+| `POST` | `/auth/login` | `{ "email", "password" }` | `200` |
+
+Both return the user and a token:
+
+```json
+{
+  "message": "Login successful",
+  "data": {
+    "user": { "id": "...", "name": "Ann", "email": "ann@example.com" },
+    "token": "..."
+  }
+}
+```
+
+Send the token with every `/todos` request:
+
+```http
+Authorization: Bearer <token>
+```
+
+### Todos
+
+| Method | Path | Purpose | Success |
+| --- | --- | --- | --- |
+| `GET` | `/todos` | List your todos | `200` |
+| `POST` | `/todos` | Create a todo from `title` and optional `priority` | `201` |
+| `GET` | `/todos/:id` | Get one todo | `200` |
+| `PUT` | `/todos/:id` | Change any of `title`, `completed`, `priority` | `200` |
+| `DELETE` | `/todos/:id` | Delete a todo | `200` |
+
+Query parameters for `GET /todos`, all optional:
+
+| Parameter | Behavior |
+| --- | --- |
+| `completed` | `true` for done, `false` for not done |
+| `priority` | `low`, `medium` or `high` |
+| `search` | Title contains this text, ignoring case (first 100 characters are used) |
+| `page` | Page number, default `1` |
+| `limit` | Items per page, default `10`, maximum `50` |
+| `sortBy` | `createdAt` (default), `title`, `priority` or `completed`. `priority` sorts alphabetically, not by importance |
+| `order` | `asc` for ascending, otherwise descending |
+
+The list response:
+
+```json
+{
+  "message": "Todos fetched successfully",
+  "data": [
+    {
+      "_id": "...",
+      "title": "Review the API",
+      "completed": false,
+      "priority": "high",
+      "user": "...",
+      "createdAt": "2026-12-21T12:00:00.000Z",
+      "updatedAt": "2026-12-21T12:00:00.000Z",
+      "__v": 0
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "limit": 10,
+  "totalPages": 1
+}
+```
+
+Create, get and update return `{ "message", "data" }` with one todo. Delete returns `{ "message" }`.
+
+### Errors
+
+The `/auth` and `/todos` routes report errors as `{ "message": "..." }`.
+
+| Status | When |
+| --- | --- |
+| `400` | Invalid input, badly formed ID or JSON |
+| `401` | Token missing, invalid or expired, or wrong email or password |
+| `404` | No todo with that ID among your own |
+| `409` | Email already registered |
+| `500` | Unexpected error. A `POST` or `PUT` sent without a JSON body also ends up here for now |
+
+### Try it
+
+```sh
+curl -X POST http://localhost:3000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Ann","email":"ann@example.com","password":"secret123"}'
+
+curl "http://localhost:3000/todos?completed=false" \
+  -H "Authorization: Bearer <token from the first command>"
+```
+
+## Data models
+
+**User:** `name`, `email` (unique, stored lowercase; its format is not checked), `password` (at least 6 characters, stored as a bcrypt hash and left out of queries by default).
+
+**Todo:** `title` (required, trimmed, at least 3 characters), `completed` (default `false`), `priority` (`low`, `medium` or `high`, default `low`), `user` (the owner).
+
+Both have `createdAt` and `updatedAt`. Todos are indexed by owner and creation date.
 
 ## Project structure
 
 ```text
 src/
-├── app.ts                     # Application setup, middleware, MongoDB connection, server start
+├── app.ts                  # CORS, JSON parsing, logging, database, routes, error handler
 ├── controllers/
-│   └── todoController.ts      # Todo request handlers and database operations
+│   ├── authController.ts   # Register and log in
+│   └── todoController.ts   # Todo operations, always limited to the logged-in user
 ├── middleware/
-│   └── errorHandler.ts        # Converts application and Mongoose errors into HTTP responses
+│   ├── errorHandler.ts     # Turns errors into { message } responses
+│   └── protect.ts          # Checks the token and sets req.user
 ├── models/
-│   ├── Todo.ts                # Todo schema and TypeScript interface
-│   └── User.ts                # User schema, password hashing, and password comparison
+│   ├── Todo.ts
+│   └── User.ts             # Hashes the password before saving
 ├── routes/
-│   └── todos.ts               # Maps HTTP methods and paths to todo controller handlers
+│   ├── auth.ts
+│   └── todos.ts
+├── types/
+│   └── express.d.ts        # Adds req.user to the Express types
 └── utils/
-    ├── AppError.ts            # Application error with an HTTP status code
-    └── config.ts              # Reads application settings from environment variables
+    ├── AppError.ts         # An error with an HTTP status code
+    └── config.ts           # Reads the environment variables
 ```
 
-At a high level, a request goes through Express middleware in `src/app.ts`, is matched by a router, and is handled by a controller. Controllers read or write MongoDB documents through Mongoose models. Errors are passed to the shared error middleware, which returns a JSON response.
+## Adding to the API
 
-## Getting started
+- Put paths in `routes/`, request logic in `controllers/` and stored rules in `models/`.
+- Express 5 passes errors from `async` handlers to `errorHandler` for you. To choose the status, use `next(new AppError(message, status))`.
+- Limit every todo query to `user: req.user!._id`.
 
-### Requirements
+## Not included yet
 
-- Node.js and npm
-- A MongoDB instance, local or hosted
-
-### Install and configure
-
-1. Install the project dependencies:
-
-   ```sh
-   npm install
-   ```
-
-2. Copy `.env.example` to `.env` and set values for your environment. For example:
-
-   ```dotenv
-   MONGO_URI=mongodb://127.0.0.1:27017/mern-todo
-   PORT=3000
-   NODE_ENV=development
-   CLIENT_URL=http://localhost:5173
-   ```
-
-   `MONGO_URI` must point to a reachable MongoDB database. `CLIENT_URL` is passed to the CORS middleware as the allowed browser origin; the current app configuration uses a single origin value.
-
-3. Start the development server:
-
-   ```sh
-   npm run dev
-   ```
-
-   The development script runs `src/app.ts` with `tsx` and watches for changes. The API is available at `http://localhost:3000` when `PORT=3000`.
-
-### Build and run
-
-```sh
-npm run build
-npm start
-```
-
-The build compiles TypeScript from `src/` into `dist/`. The start script runs `dist/app.js`, so build first after making source changes.
-
-## API
-
-All current endpoints are mounted under `/todos`. Request and response bodies use JSON.
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `GET` | `/todos` | List todos; supports filters, search, sorting, and pagination |
-| `POST` | `/todos` | Create a todo |
-| `GET` | `/todos/:id` | Get one todo by MongoDB ID |
-| `PUT` | `/todos/:id` | Update a todo by MongoDB ID |
-| `DELETE` | `/todos/:id` | Delete a todo by MongoDB ID |
-
-### List todos
-
-`GET /todos` accepts these optional query parameters:
-
-| Parameter | Behavior |
-| --- | --- |
-| `completed` | Filter by completion status (`true` or `false`) |
-| `priority` | Filter by priority (`low`, `medium`, or `high`) |
-| `search` | Case-insensitive match against the title |
-| `page` | Page number; defaults to `1` |
-| `limit` | Items per page; defaults to `10` |
-| `sortBy` | Document field to sort by; defaults to `createdAt` |
-| `order` | Use `asc` for ascending order; otherwise order is descending |
-
-Example:
-
-```http
-GET /todos?completed=false&priority=high&search=report&page=1&limit=10
-```
-
-A successful list response includes `data` (the todo documents), `total` (matching document count), `page`, and `totalPages`.
-
-### Create a todo
-
-Send `title` and optionally `priority`:
-
-```http
-POST /todos
-Content-Type: application/json
-
-{
-  "title": "Review the API",
-  "priority": "medium"
-}
-```
-
-Todo titles are required and must be at least 3 characters. Priority can be `low`, `medium`, or `high` and defaults to `low`. `completed` defaults to `false`; Mongoose also adds `createdAt` and `updatedAt` timestamps.
-
-### Update and delete
-
-Use the MongoDB document ID in `:id`. `PUT /todos/:id` accepts fields to update in the JSON body and runs schema validation. `DELETE /todos/:id` removes the matching document.
-
-Successful create, read, and update responses include the document under `data`. Requests for a well-formed ID with no matching todo return a not-found response. Invalid MongoDB ID formats and schema validation errors are handled by the shared error middleware.
-
-## Data models
-
-### Todo
-
-`src/models/Todo.ts` defines the active API model:
-
-- `title`: required string, trimmed, at least 3 characters
-- `completed`: boolean, defaults to `false`
-- `priority`: `low`, `medium`, or `high`, defaults to `low`
-- `createdAt` and `updatedAt`: managed by Mongoose timestamps
-
-### User
-
-`src/models/User.ts` defines a user document with a name, normalized unique email, and password. The password is excluded from normal query results and hashed before saving; the model also provides a password comparison method.
-
-**The current API does not yet expose user registration, login, authentication middleware, or JWT-protected todo routes.** `JWT_SECRET` and `JWT_EXPIRES_IN` appear in `.env.example`, but they are not currently read by `src/utils/config.ts` or used by the application. Treat user/authentication support as unfinished rather than an available feature.
-
-Todo documents also do not currently have an owner/user field, and the todo routes do not require authentication. As implemented, todos are not separated by user.
-
-## Helpful starting points for a new developer
-
-1. Start with `src/app.ts` to see how configuration, CORS, JSON parsing, logging, MongoDB, routes, and error handling are connected.
-2. Follow `src/routes/todos.ts` into `src/controllers/todoController.ts` to trace each API endpoint.
-3. Read `src/models/Todo.ts` for the persisted todo fields and validation rules.
-4. Read `src/middleware/errorHandler.ts` and `src/utils/AppError.ts` to understand API error responses.
-5. If picking up authentication work, inspect `src/models/User.ts` and then confirm the intended registration/login flow before adding routes, token handling, and authorization.
-
-## Current project notes
-
-- The server connects to MongoDB when the application starts and logs connection success or failure.
-- There is no health-check endpoint or automated test script currently defined in `package.json`.
-- Keep secrets in the local `.env` file; do not commit it. Use `.env.example` as the template for required settings.
-- When adding an endpoint, keep route declarations in `src/routes/`, request/database logic in controllers, and persistence rules in models. Pass controller errors to `next(error)` so the shared error handler can respond consistently.
+- Automated tests and a health-check endpoint.
+- Rate limiting. Add it to the `/auth` routes before making the API public.
+- A request validation library. Input is checked by the Mongoose models and a few manual checks.
