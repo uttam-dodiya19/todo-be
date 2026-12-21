@@ -13,23 +13,14 @@ export const register = async (
   res: Response,
   next: NextFunction,
 ): Promise<void> => {
-  try {
-    const { name, email, password } = req.body;
-    const response = await User.create({ name, email, password });
-    const { password: _password, ...userInfo } = response;
+  const { name, email, password } = req.body;
+  const user = await User.create({ name, email, password });
 
-    res.status(201).json({
-      message: "user is created successfully",
-      data: {
-        user: userInfo,
-        token: signToken(userInfo?.id),
-      },
-    });
-  } catch (error: any) {
-    if (error?.code === 11000) {
-      res.status(409).json({ message: "Email already registered" });
-    }
-
-    next(error);
-  }
+  res.status(201).json({
+    message: "user is created successfully",
+    data: {
+      user: { id: user?.id, name: user?.name, email: user?.email },
+      token: signToken(user?.id),
+    },
+  });
 };
