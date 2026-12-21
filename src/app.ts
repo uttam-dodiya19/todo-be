@@ -6,6 +6,7 @@ import todoRoutes from "./routes/todos.js";
 import authRoutes from "./routes/auth.js";
 import errorHandler from "./middleware/errorHandler.js";
 import { config } from "./utils/config.js";
+import { protect } from "./middleware/protect.js";
 
 const app = express();
 
@@ -28,7 +29,7 @@ mongoose
   .then(() => console.log("MongoDB connected successfully"))
   .catch((err) => console.error("MongoDB connection error:", err));
 
-app.use("/todos", todoRoutes);
+app.use("/todos", protect, todoRoutes);
 app.use("/auth", authRoutes);
 app.use(errorHandler);
 
