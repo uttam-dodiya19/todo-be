@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import AppError from "../utils/AppError.js";
-import jwt, { JwtPayload } from "jsonwebtoken";
+import jwt from "jsonwebtoken";
 import { config } from "../utils/config.js";
 import User from "../models/User.js";
 
@@ -21,7 +21,7 @@ export const protect = async (
   const decoded = jwt.verify(token, config.JWT_SECRET, {
     algorithms: ["HS256"],
   });
-  if (typeof decoded === "string")
+  if (typeof decoded === "string" || typeof decoded.id !== "string")
     return next(new AppError("Invalid token", 401));
 
   const user = await User.findById(decoded.id);
