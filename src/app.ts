@@ -12,7 +12,7 @@ const app = express();
 
 app.use(
   cors({
-    origin: config.CLIENT_URL,
+    origin: config.FRONT_END_URL?.split(",").map((url) => url.trim()),
     credentials: true,
   }),
 );
