@@ -6,6 +6,7 @@ export interface IUser extends Document {
   email: string;
   password: string;
   comparePassword(userPassword: string): Promise<boolean>;
+  id: string;
 }
 
 const userSchema = new Schema<IUser>(
