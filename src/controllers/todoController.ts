@@ -1,15 +1,17 @@
 import { Request, Response, NextFunction } from "express";
-import Todo from "../models/Todo.js";
+import { QueryFilter } from "mongoose";
+import Todo, { ITodo } from "../models/Todo.js";
 import AppError from "../utils/AppError.js";
-import User from "../models/User.js";
+
+// whole number >= 1; anything else falls back to the default
+const toPositiveInt = (value: unknown, fallback: number): number => {
+  const n = Math.floor(Number(value));
+  return Number.isFinite(n) && n >= 1 ? n : fallback;
+};
 
 // GET /todos
-export const getTodos = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> => {
-  const filter: any = {};
+export const getTodos = async (req: Request, res: Response): Promise<void> => {
+  const filter: QueryFilter<ITodo> = { user: req.user!._id };
 
   // Filter by completed
   if (req.query.completed !== undefined) {
@@ -17,14 +19,15 @@ export const getTodos = async (
   }
 
   // Filter by priority
-  if (req.query.priority) {
-    filter.priority = req.query.priority as string;
+  if (typeof req.query.priority === "string") {
+    filter.priority = req.query.priority as ITodo["priority"];
   }
 
-  // Search by title
-  if (req.query.search) {
-    const searchTerm = req.query.search as string;
-    const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Search by title; cap length, since regex search can't use an index anyway
+  if (typeof req.query.search === "string") {
+    const escaped = req.query.search
+      .slice(0, 100)
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
     filter.title = {
       $regex: escaped,
@@ -32,29 +35,32 @@ export const getTodos = async (
     };
   }
 
-  const page = Number(req.query.page) || 1;
-  const limit = Math.min(Number(req.query.limit) || 10, 50);
+  const page = toPositiveInt(req.query.page, 1);
+  const limit = Math.min(toPositiveInt(req.query.limit, 10), 50);
   const skip = (page - 1) * limit;
-  const sortField = ["createdAt", "title", "priority", "completed"].includes(
-    req.query.sortBy as string,
-  )
-    ? (req.query.sortBy as string)
-    : "createdAt";
+  const sortBy = req.query.sortBy;
+  const sortField =
+    typeof sortBy === "string" &&
+    ["createdAt", "title", "priority", "completed"].includes(sortBy)
+      ? sortBy
+      : "createdAt";
   const sortOrder = req.query.order === "asc" ? 1 : -1;
 
   const [todos, total] = await Promise.all([
     Todo.find(filter)
-      .sort({ [sortField]: sortOrder })
+      .sort({ [sortField]: sortOrder, _id: sortOrder })
       .skip(skip)
-      .limit(limit),
+      .limit(limit)
+      .lean(),
     Todo.countDocuments(filter),
   ]);
 
   res.json({
-    message: "Todos is fetch successfully",
+    message: "Todos fetched successfully",
     data: todos,
     total,
     page,
+    limit,
     totalPages: Math.ceil(total / limit),
   });
 };
@@ -65,7 +71,7 @@ export const getTodoById = async (
   res: Response,
   next: NextFunction,
 ): Promise<void> => {
-  const todo = await Todo.findById(req.params.id);
+  const todo = await Todo.findOne({ _id: req.params.id, user: req.user!._id });
   if (!todo) {
     return next(new AppError("Todo not found", 404));
   }
@@ -76,30 +82,17 @@ export const getTodoById = async (
 export const createTodo = async (
   req: Request,
   res: Response,
-  next: NextFunction,
 ): Promise<void> => {
   const { title, priority } = req.body;
   const newTodo = await Todo.create({
     title,
     priority,
+    user: req.user!._id,
   });
 
   res
     .status(201)
     .json({ message: "Todo is created successfully", data: newTodo });
-};
-
-export const userCreate = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> => {
-  const { name, email, password } = req.body;
-  const newUser = await User.create({ name, email, password });
-
-  res
-    .status(201)
-    .json({ message: "User is created successfully", data: newUser });
 };
 
 // PUT /todos/:id
@@ -108,10 +101,12 @@ export const updateTodo = async (
   res: Response,
   next: NextFunction,
 ): Promise<void> => {
-  const todo = await Todo.findByIdAndUpdate(req.params.id, req.body, {
-    new: true,
-    runValidators: true,
-  });
+  const { title, completed, priority } = req.body;
+  const todo = await Todo.findOneAndUpdate(
+    { _id: req.params.id, user: req.user!._id },
+    { title, completed, priority },
+    { new: true, runValidators: true },
+  );
   if (!todo) {
     return next(new AppError("Todo not found", 404));
   }
@@ -124,7 +119,10 @@ export const deleteTodo = async (
   res: Response,
   next: NextFunction,
 ): Promise<void> => {
-  const todo = await Todo.findByIdAndDelete(req.params.id);
+  const todo = await Todo.findOneAndDelete({
+    _id: req.params.id,
+    user: req.user!._id,
+  });
   if (!todo) {
     return next(new AppError("Todo not found", 404));
   }
