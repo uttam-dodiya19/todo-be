@@ -6,7 +6,8 @@ import todoRoutes from "./routes/todos.js";
 import authRoutes from "./routes/auth.js";
 import errorHandler from "./middleware/errorHandler.js";
 import { config } from "./utils/config.js";
-import { protect } from "./middleware/protect.js";
+import { protect, restrictTo } from "./middleware/protect.js";
+import { Role } from "./models/User.js";
 
 const app = express();
 
@@ -29,8 +30,9 @@ mongoose
   .then(() => console.log("MongoDB connected successfully"))
   .catch((err) => console.error("MongoDB connection error:", err));
 
-app.use("/todos", protect, todoRoutes);
+app.use("/todos", protect, restrictTo("admin" as Role), todoRoutes);
 app.use("/auth", authRoutes);
+app.use("/admin", protect, restrictTo("admin" as Role));
 app.use(errorHandler);
 
 app.listen(config.PORT, () => {

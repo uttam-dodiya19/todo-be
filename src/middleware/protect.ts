@@ -2,7 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import AppError from "../utils/AppError.js";
 import jwt from "jsonwebtoken";
 import { config } from "../utils/config.js";
-import User from "../models/User.js";
+import User, { Role } from "../models/User.js";
 
 export const protect = async (
   req: Request,
@@ -32,3 +32,10 @@ export const protect = async (
 
   next();
 };
+
+export const restrictTo =
+  (...roles: Role[]) =>
+  (req: Request, res: Response, next: NextFunction): void => {
+    console.log("roles", roles);
+    console.log("req.user", req.user);
+  };

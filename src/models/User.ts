@@ -1,12 +1,15 @@
 import { Document, model, Schema } from "mongoose";
 import bcrypt from "bcryptjs";
 
+export type Role = "user" | "admin";
+
 export interface IUser extends Document {
   name: string;
   email: string;
   password: string;
   comparePassword(userPassword: string): Promise<boolean>;
   id: string;
+  role: Role;
 }
 
 const userSchema = new Schema<IUser>(
@@ -27,6 +30,11 @@ const userSchema = new Schema<IUser>(
       required: [true, "password is required"],
       minLength: [6, "Password must be at least 6 chartacters"],
       select: false,
+    },
+    role: {
+      type: String,
+      default: "user",
+      enum: ["admin", "user"],
     },
   },
   { timestamps: true },

@@ -2,12 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { QueryFilter } from "mongoose";
 import Todo, { ITodo } from "../models/Todo.js";
 import AppError from "../utils/AppError.js";
-
-// whole number >= 1; anything else falls back to the default
-const toPositiveInt = (value: unknown, fallback: number): number => {
-  const n = Math.floor(Number(value));
-  return Number.isFinite(n) && n >= 1 ? n : fallback;
-};
+import { toPositiveInt } from "../utils/helperFun.js";
 
 // GET /todos
 export const getTodos = async (req: Request, res: Response): Promise<void> => {

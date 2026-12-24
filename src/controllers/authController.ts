@@ -10,7 +10,12 @@ const signToken = (id: string) =>
   });
 
 const buildAuthResponse = (user: IUser) => ({
-  user: { id: user?.id, name: user?.name, email: user?.email },
+  user: {
+    id: user?.id,
+    name: user?.name,
+    email: user?.email,
+    role: user?.role,
+  },
   token: signToken(user?.id),
 });
 
