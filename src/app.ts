@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import cors from "cors";
 import todoRoutes from "./routes/todos.js";
 import authRoutes from "./routes/auth.js";
+import userRoutes from "./routes/users.js";
 import errorHandler from "./middleware/errorHandler.js";
 import { config } from "./utils/config.js";
 import { protect, restrictTo } from "./middleware/protect.js";
@@ -30,9 +31,9 @@ mongoose
   .then(() => console.log("MongoDB connected successfully"))
   .catch((err) => console.error("MongoDB connection error:", err));
 
-app.use("/todos", protect, restrictTo("admin" as Role), todoRoutes);
+app.use("/todos", protect, todoRoutes);
 app.use("/auth", authRoutes);
-app.use("/admin", protect, restrictTo("admin" as Role));
+app.use("/admin", protect, restrictTo("admin" as Role), userRoutes);
 app.use(errorHandler);
 
 app.listen(config.PORT, () => {

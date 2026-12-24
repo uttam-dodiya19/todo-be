@@ -12,7 +12,7 @@ export const getUsers = async (req: Request, res: Response): Promise<void> => {
       .slice(0, 100)
       .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-    filter.title = {
+    filter.name = {
       $regex: escaped,
       $options: "i", // Case-insensitive search is standard
     };
