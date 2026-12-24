@@ -51,4 +51,12 @@ userSchema.methods.comparePassword = async function (
   return bcrypt.compare(userPassword, this.password);
 };
 
+// the one shape of a user that leaves the API
+export const toPublicUser = ({ id, name, email, role }: IUser) => ({
+  id,
+  name,
+  email,
+  role,
+});
+
 export default model<IUser>("User", userSchema);

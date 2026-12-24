@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { QueryFilter } from "mongoose";
-import User, { IUser } from "../models/User.js";
+import User, { IUser, toPublicUser } from "../models/User.js";
 import { toPositiveInt } from "../utils/helperFun.js";
 import AppError from "../utils/AppError.js";
 
@@ -34,13 +34,13 @@ export const getUsers = async (req: Request, res: Response): Promise<void> => {
       .sort({ [sortField]: sortOrder, _id: sortOrder })
       .skip(skip)
       .limit(limit)
-      .lean(),
+      .select("-password"),
     User.countDocuments(filter),
   ]);
 
   res.json({
     message: "Users fetched successfully",
-    data: users,
+    data: users.map(toPublicUser),
     total,
     page,
     limit,
@@ -64,5 +64,5 @@ export const updateUserRole = async (
   if (!user) {
     return next(new AppError("User not found", 404));
   }
-  res.json({ message: "User role is updated successfully", data: user });
+  res.json({ message: "User role is updated successfully", data: toPublicUser(user) });
 };

@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from "express";
-import User, { IUser } from "../models/User.js";
+import User, { IUser, toPublicUser } from "../models/User.js";
 import jwt, { SignOptions } from "jsonwebtoken";
 import { config } from "../utils/config.js";
 import AppError from "../utils/AppError.js";
@@ -10,13 +10,8 @@ const signToken = (id: string) =>
   });
 
 const buildAuthResponse = (user: IUser) => ({
-  user: {
-    id: user?.id,
-    name: user?.name,
-    email: user?.email,
-    role: user?.role,
-  },
-  token: signToken(user?.id),
+  user: toPublicUser(user),
+  token: signToken(user.id),
 });
 
 export const register = async (req: Request, res: Response): Promise<void> => {
