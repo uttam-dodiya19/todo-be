@@ -1,7 +1,8 @@
 import { Document, model, Schema } from "mongoose";
 import bcrypt from "bcryptjs";
+import { roles } from "../utils/content.js";
 
-export type Role = "user" | "admin";
+export type Role = (typeof roles)[number];
 
 export interface IUser extends Document {
   name: string;
@@ -34,7 +35,7 @@ const userSchema = new Schema<IUser>(
     role: {
       type: String,
       default: "user",
-      enum: ["admin", "user"],
+      enum: roles,
     },
   },
   { timestamps: true },
