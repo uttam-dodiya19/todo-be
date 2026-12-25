@@ -5,12 +5,12 @@ import { roles } from "../utils/content.js";
 export type Role = (typeof roles)[number];
 
 export interface IUser extends Document {
+  id: string;
+  role: Role;
   name: string;
   email: string;
   password: string;
   comparePassword(userPassword: string): Promise<boolean>;
-  id: string;
-  role: Role;
 }
 
 const userSchema = new Schema<IUser>(

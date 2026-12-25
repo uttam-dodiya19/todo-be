@@ -4,14 +4,20 @@ import jwt, { SignOptions } from "jsonwebtoken";
 import { config } from "../utils/config.js";
 import AppError from "../utils/AppError.js";
 
-const signToken = (id: string) =>
-  jwt.sign({ id }, config.JWT_SECRET, {
-    expiresIn: config.JWT_EXPIRES_IN as SignOptions["expiresIn"],
+const signAccessToken = (id: string) =>
+  jwt.sign({ id }, config.JWT_ACCESS_SECRET, {
+    expiresIn: config.JWT_ACCESS_EXPIRES_IN as SignOptions["expiresIn"],
+  });
+
+const signRefreshToken = (id: string) =>
+  jwt.sign({ id }, config.JWT_REFRESH_SECRET, {
+    expiresIn: config.JWT_REFRESH_EXPIRES_IN as SignOptions["expiresIn"],
   });
 
 const buildAuthResponse = (user: IUser) => ({
   user: toPublicUser(user),
-  token: signToken(user.id),
+  accessToken: signAccessToken(user.id),
+  refreshToken: signRefreshToken(user.id),
 });
 
 export const register = async (req: Request, res: Response): Promise<void> => {
